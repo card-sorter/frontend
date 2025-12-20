@@ -4,8 +4,8 @@ import SideBar from "./SideBar";
 import Progress from "./Progress";
 import { HostContext } from "../context/HostContext";
 
-const STATES = { idle: "IDLE", running: "RUNNING", paused: "PAUSED", eStopped: "E_STOP", done: "DONE" };
-const WS_BASE = (process.env.REACT_APP_HOST_WS || "ws://localhost:8888/socket").trim();
+const STATES = { idle: "IDLE", running: "RUNNING", paused: "PAUSED", eStopped: "E_STOP", finished: "FINISHED", reset:"RESET" };
+const WS_BASE = (process.env.REACT_APP_HOST_WS || "ws://pi.local:8888/socket").trim();
 const WS_URL = WS_BASE.endsWith("/socket") ? WS_BASE : `${WS_BASE.replace(/\/+$/, "")}/socket`;
 
 const clampProgress = (value) => Math.max(0, Math.min(100, value));
@@ -19,7 +19,7 @@ export default function Layout({ children }) {
     const socketRef = useRef(null);
     const retryTimerRef = useRef(null);
 
-    const canStart  = state === STATES.idle || state === STATES.done;
+    const canStart  = state === STATES.idle || state === STATES.finished || state === STATES.reset;
     const canResume = state === STATES.paused || state === STATES.eStopped;
     const canStop   = state === STATES.running || state === STATES.paused;
     const canEStop  = state !== STATES.eStopped;
@@ -30,7 +30,7 @@ export default function Layout({ children }) {
             case STATES.running: return "Running";
             case STATES.paused: return "Paused";
             case STATES.eStopped: return "Emergency Stopped";
-            case STATES.done: return "Complete";
+            case STATES.finished: return "Complete";
             default: return "Idle";
         }
     }, [state]);
@@ -101,6 +101,7 @@ export default function Layout({ children }) {
                 socket.onerror = (err) => {
                     console.error("Host websocket error", err);
                     pushLog({ direction: "in", text: "Websocket error. See console for details." });
+                    scheduleReconnect();
                 };
 
                 socket.onclose = () => {
@@ -178,7 +179,7 @@ export default function Layout({ children }) {
     };
 
     useEffect(() => {
-        if (state === STATES.done) setProgress(100);
+        if (state === STATES.finished) setProgress(100);
     }, [state]);
 
     return (
